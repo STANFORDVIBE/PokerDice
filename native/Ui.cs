@@ -1,7 +1,7 @@
 // Общее для рисования: цвета интерфейса, шрифты, скруглённые прямоугольники, мягкая тень.
 using System.Drawing.Drawing2D;
 
-namespace PokerDice;
+namespace DesktopDice;
 
 static class Palette
 {

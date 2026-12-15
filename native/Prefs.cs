@@ -1,7 +1,7 @@
-// Настройки и место кубика: %APPDATA%\PokerDice\prefs.json
+// Настройки и место кубика: %APPDATA%\DesktopDice\prefs.json
 using System.Text.Json;
 
-namespace PokerDice;
+namespace DesktopDice;
 
 sealed class Prefs
 {
@@ -14,19 +14,24 @@ sealed class Prefs
     public int? Cx { get; set; }              // центр кубика на экране
     public int? Cy { get; set; }
 
-    static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PokerDice");
+    static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DesktopDice");
     static string File => Path.Combine(Dir, "prefs.json");
 
     public static Prefs Load()
     {
         if (ReadOnly) return new();
         Prefs p;
-        try { p = JsonSerializer.Deserialize<Prefs>(System.IO.File.ReadAllText(File)) ?? new(); }
+        try
+        {
+            var path = System.IO.File.Exists(File) ? File
+                : Path.Combine(Path.GetDirectoryName(Dir)!, "PokerDice", "prefs.json");
+            p = JsonSerializer.Deserialize<Prefs>(System.IO.File.ReadAllText(path)) ?? new();
+        }
         catch (IOException e) when (e is FileNotFoundException or DirectoryNotFoundException) { p = new(); }
         catch (Exception ex)
         {
             MessageBox.Show("Не удалось прочитать настройки. До перезапуска изменения не сохранятся. " + ex.Message,
-                "PokerDice", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                "DesktopDice", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             p = new() { skipSave = true };
         }
         if (p.Cx == null) try
@@ -66,7 +71,7 @@ sealed class Prefs
             if (warned) return;
             warned = true;
             MessageBox.Show("Не удалось сохранить настройки. " + ex.Message,
-                "PokerDice", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                "DesktopDice", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 }

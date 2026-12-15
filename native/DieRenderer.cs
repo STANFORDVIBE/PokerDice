@@ -5,7 +5,7 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 
-namespace PokerDice;
+namespace DesktopDice;
 
 sealed record DieStyle(string Id, string Name, Color Body, Color Ink, double Grain);
 

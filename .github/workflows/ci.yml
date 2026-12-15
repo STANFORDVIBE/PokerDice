@@ -19,7 +19,7 @@ jobs:
       - name: Self-check
         shell: bash
         run: |
-          ./out/PokerDice.exe --shot shot | tee check.log
+          ./out/DesktopDice.exe --shot shot | tee check.log
           ! grep -q FAIL check.log
           grep -q '^ok' check.log
       - uses: actions/upload-artifact@v4

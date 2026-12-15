@@ -3,7 +3,7 @@
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
 
-namespace PokerDice;
+namespace DesktopDice;
 
 sealed unsafe class DieWindow : Form
 {

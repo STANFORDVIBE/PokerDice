@@ -1,7 +1,7 @@
 // Векторы и матрицы 3x3 (y вверх, z на зрителя), честный рандом — всё как в старой версии на three.js
 using System.Security.Cryptography;
 
-namespace PokerDice;
+namespace DesktopDice;
 
 readonly struct V3
 {

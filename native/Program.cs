@@ -1,8 +1,9 @@
 // Кубик: рандомайзер 1–100 для смешанных стратегий и кубики d4–d20 для настолок. Одна копия на компьютер.
-namespace PokerDice;
+namespace DesktopDice;
 
 static class Program
 {
+    // Общие имена с PokerDice, чтобы две версии не заняли одну горячую клавишу.
     public static readonly int ShowMsg = Native.RegisterWindowMessage("PokerDice.Show");
 
     [STAThread]

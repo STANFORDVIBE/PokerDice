@@ -1,7 +1,7 @@
 // Вызовы Windows, которых нет в WinForms: прозрачное окно с попиксельной альфой, глобальная клавиша, z-порядок.
 using System.Runtime.InteropServices;
 
-namespace PokerDice;
+namespace DesktopDice;
 
 static class Native
 {
