@@ -39,11 +39,41 @@ static class Program
         // смена раскладки на русскую (код 1049): раньше роняла кубик с ошибкой про культуру
         Native.SendMessage(handle, Native.WM_INPUTLANGCHANGE, (IntPtr)204, (IntPtr)0x04190419);
         Console.WriteLine("lang change OK");
+        int original = die.Prefs.Hotkey;
+        for (int i = 0; i < Prefs.Hotkeys.Length; i++) die.NextShortcut();
+        if (die.Prefs.Hotkey != original) throw new InvalidOperationException();
+        var path = Path.Combine(dir, "test-prefs.json");
+        die.Prefs.WriteTo(path);
+        die.Prefs.WriteTo(path);
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            die.NextShortcut();
+            try
+            {
+                die.Prefs.WriteTo(path);
+                throw new InvalidOperationException("Locked destination was replaced");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            die.Prefs.Hotkey = original;
+        }
+        if (System.Text.Json.JsonSerializer.Deserialize<Prefs>(File.ReadAllText(path))?.Hotkey != original)
+            throw new InvalidDataException();
+        Console.WriteLine("locked prefs preserved OK");
+        die.Prefs.WriteTo(path);
         die.Snapshot(false).Save(Path.Combine(dir, "idle.png"));
         sw.Restart();
         var cpu = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
         die.Snapshot(true).Save(Path.Combine(dir, "rolled.png"));
         Console.WriteLine($"roll {sw.ElapsedMilliseconds} ms, cpu {(System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime - cpu).TotalMilliseconds:F0} ms");
+        double[] full = new double[5], motion = new double[5];
+        for (int i = 0; i < full.Length; i++)
+        {
+            full[i] = die.Bench(2.5, 20, false);
+            motion[i] = die.Bench(2.5, 20);
+        }
+        Array.Sort(full);
+        Array.Sort(motion);
+        Console.WriteLine($"250% median of 5: full {full[2]:F1} ms, motion {motion[2]:F1} ms");
         foreach (var s in new[] { 0.5, 1, 1.6, 2.5 }) Console.WriteLine($"frame at {s * 100}%: {die.Bench(s, 20):F1} ms");
         die.Snapshot(false).Save(Path.Combine(dir, "big.png"));   // последний замер — на 250%
         foreach (var st in DieRenderer.Styles)

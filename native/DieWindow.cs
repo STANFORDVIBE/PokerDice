@@ -18,7 +18,29 @@ sealed unsafe class DieWindow : Form
     public readonly Prefs Prefs = Prefs.Load();
     readonly DieRenderer renderer = new();
     readonly System.Windows.Forms.Timer timer = new() { Interval = 15 };
-    readonly System.Windows.Forms.Timer hotkeyRetry = new() { Interval = 5000 };
+    bool conflict;
+    public string Shortcut => Prefs.Hotkeys[Prefs.Hotkey] + (conflict ? " (занято)" : "");
+    public void NextShortcut()
+    {
+        Prefs.Hotkey = (Prefs.Hotkey + 1) % Prefs.Hotkeys.Length;
+        RegisterShortcut();
+        Prefs.Save();
+    }
+
+    void RegisterShortcut()
+    {
+        if (Prefs.ReadOnly) return;
+        Native.UnregisterHotKey(Handle, HOTKEY_ID);
+        var (key, mods) = Prefs.Hotkey switch
+        {
+            0 => (Keys.PageUp, 0),
+            1 => (Keys.D, 6), // Control + Shift
+            2 => (Keys.F8, 0),
+            _ => (Keys.None, 0)
+        };
+        conflict = key != Keys.None && !Native.RegisterHotKey(Handle, HOTKEY_ID, Native.MOD_NOREPEAT | mods, (int)key);
+    }
+
     readonly System.Windows.Forms.Timer autoPause = new() { Interval = AUTO_PAUSE };
     readonly Stopwatch clock = Stopwatch.StartNew();
     LayeredBuffer buf;
@@ -98,12 +120,7 @@ sealed unsafe class DieWindow : Form
     {
         base.OnHandleCreated(e);
         SetDpi(DeviceDpi / 96.0);
-        // PgUp может быть занят другой программой (например, старым кубиком) — пробуем забрать раз в 5 секунд
-        if (!Native.RegisterHotKey(Handle, HOTKEY_ID, Native.MOD_NOREPEAT, Native.VK_PRIOR))
-        {
-            hotkeyRetry.Tick += (s, ev) => { if (Native.RegisterHotKey(Handle, HOTKEY_ID, Native.MOD_NOREPEAT, Native.VK_PRIOR)) hotkeyRetry.Stop(); };
-            hotkeyRetry.Start();
-        }
+        RegisterShortcut();
     }
 
     protected override void OnDpiChanged(DpiChangedEventArgs e)
@@ -146,8 +163,40 @@ sealed unsafe class DieWindow : Form
     }
 
     // ---------- кадр ----------
-    void Frame()
+    LayeredBuffer preview;
+    Bitmap previewBmp;
+
+    protected override void Dispose(bool disposing)
     {
+        if (disposing)
+        {
+            timer.Dispose();
+            autoPause.Dispose();
+            previewBmp?.Dispose();
+            preview?.Dispose();
+            bufBmp?.Dispose();
+            buf?.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
+    void Frame(bool moving = false)
+    {
+        if (moving && scale * Dpi >= 1.8)
+        {
+            preview ??= new LayeredBuffer(345, 375);
+            previewBmp ??= preview.AsBitmap();
+            preview.Pixels.Clear();
+            renderer.Render((uint*)preview.Bits, preview.Width, preview.Height,
+                DieRenderer.SIZE * scale * 0.6, shown, hop);
+            using (var g = Graphics.FromImage(bufBmp))
+            {
+                g.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                g.DrawImage(previewBmp, 0, 0, buf.Width, buf.Height);
+            }
+            Present();
+            return;
+        }
         buf.Pixels.Clear();
         renderer.Render((uint*)buf.Bits, buf.Width, buf.Height, DieRenderer.SIZE * scale * Dpi, shown, hop);
         Present();
@@ -285,7 +334,7 @@ sealed unsafe class DieWindow : Form
             double diff = Prefs.Scale - scale;
             scale = Math.Abs(diff) < 0.003 ? Prefs.Scale : scale + diff * 0.22;
         }
-        Frame();
+        Frame(anim != null || scale != Prefs.Scale);
         if (anim == null && scale == Prefs.Scale) timer.Stop();
     }
 
@@ -371,11 +420,11 @@ sealed unsafe class DieWindow : Form
     }
 
     // ---------- для проверки (Program --shot) ----------
-    public double Bench(double s, int frames)
+    public double Bench(double s, int frames, bool moving = true)
     {
         scale = s;
         var sw = Stopwatch.StartNew();
-        for (int i = 0; i < frames; i++) { hop = i % 2 * 0.5; Frame(); }
+        for (int i = 0; i < frames; i++) { hop = i % 2 * 0.5; Frame(moving); }
         double ms = sw.Elapsed.TotalMilliseconds / frames;
         hop = 0;
         return ms;

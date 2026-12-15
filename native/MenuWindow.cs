@@ -7,8 +7,8 @@ namespace PokerDice;
 
 sealed class MenuWindow : Form
 {
-    // размеры в логических пикселях; панель 244×276, вокруг поля под тень 0 6px 18px
-    public const float W = 244, H = 276;
+    // размеры в логических пикселях; панель 244×309, вокруг поля под тень 0 6px 18px
+    public const float W = 244, H = 309;
     const float ML = 18, MT = 12, MR = 18, MB = 24;
     const float IN_X = 15, IN_W = 214;                 // ширина блоков с кубиками и стилями
 
@@ -25,7 +25,7 @@ sealed class MenuWindow : Form
     // где что лежит (от левого верхнего угла панели)
     static RectangleF Chip(int i) => new(IN_X + i * 31, 40, 28, 28);
     static RectangleF Swatch(int i) => new(IN_X + i * 39, 114, 32, 32);
-    static readonly RectangleF ItemTop = new(7, 163, W - 14, 31), ItemAuto = new(7, 196, W - 14, 31), ItemClose = new(7, 238, W - 14, 31);
+    static readonly RectangleF ItemTop = new(7, 163, W - 14, 31), ItemAuto = new(7, 196, W - 14, 31), ItemShortcut = new(7, 229, W - 14, 31), ItemClose = new(7, 271, W - 14, 31);
 
     public MenuWindow(DieWindow die, Point at)
     {
@@ -165,7 +165,13 @@ sealed class MenuWindow : Form
 
             Item(g, ItemTop, "top", "Поверх всех окон", ui, p.OnTop);
             Item(g, ItemAuto, "auto", "Автобросок", ui, die.Auto);
-            Sep(g, 232);
+            var row = RectangleF.Inflate(ItemShortcut, -8, 0);
+            if (hover == "shortcut")
+                using (var b = new SolidBrush(Palette.Hover))
+                using (var shape = Shapes.Round(ItemShortcut, 6)) g.FillPath(b, shape);
+            DrawText(g, "Бросок", ui, Palette.Text, row);
+            DrawText(g, die.Shortcut, small, Palette.Muted, row, StringAlignment.Far);
+            Sep(g, 265);
             Item(g, ItemClose, "close", "Закрыть", ui, null);
             DrawText(g, "Esc×2", small, Palette.Muted, new RectangleF(ItemClose.X + 8, ItemClose.Y, ItemClose.Width - 16, ItemClose.Height), StringAlignment.Far);
         }
@@ -219,6 +225,7 @@ sealed class MenuWindow : Form
         for (int i = 0; i < DieRenderer.Styles.Length; i++) if (Swatch(i).Contains(p)) return "s" + i;
         if (ItemTop.Contains(p)) return "top";
         if (ItemAuto.Contains(p)) return "auto";
+        if (ItemShortcut.Contains(p)) return "shortcut";
         if (ItemClose.Contains(p)) return "close";
         return null;
     }
@@ -254,6 +261,7 @@ sealed class MenuWindow : Form
             if (die.Auto) die.StopAuto();
             else { Close(); die.StartAuto(); return; }   // включили — меню убираем, кубик сразу пошёл
         }
+        else if (h == "shortcut") die.NextShortcut();
         else if (h == "close") { die.Close(); return; }
         Draw();
     }

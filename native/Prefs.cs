@@ -8,6 +8,8 @@ sealed class Prefs
     public double Scale { get; set; } = 1;
     public string Style { get; set; } = "classic";
     public string Die { get; set; } = DieKind.Default.Id;
+    public int Hotkey { get; set; }
+    public static readonly string[] Hotkeys = ["PgUp", "Ctrl+Shift+D", "F8", "Выкл."];
     public bool OnTop { get; set; }
     public int? Cx { get; set; }              // центр кубика на экране
     public int? Cy { get; set; }
@@ -17,9 +19,16 @@ sealed class Prefs
 
     public static Prefs Load()
     {
+        if (ReadOnly) return new();
         Prefs p;
         try { p = JsonSerializer.Deserialize<Prefs>(System.IO.File.ReadAllText(File)) ?? new(); }
-        catch { p = new(); }
+        catch (IOException e) when (e is FileNotFoundException or DirectoryNotFoundException) { p = new(); }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Не удалось прочитать настройки. До перезапуска изменения не сохранятся. " + ex.Message,
+                "PokerDice", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            p = new() { skipSave = true };
+        }
         if (p.Cx == null) try
         {
             // место из старой версии на Electron
@@ -32,19 +41,32 @@ sealed class Prefs
         p.Scale = Math.Round(Math.Clamp(p.Scale, 0.5, 2.5), 1);
         if (DieRenderer.Styles.All(s => s.Id != p.Style)) p.Style = "classic";
         if (DieKind.All.All(k => k.Id != p.Die)) p.Die = DieKind.Default.Id;
+        if ((uint)p.Hotkey >= Hotkeys.Length) p.Hotkey = 0;
         return p;
     }
 
     public static bool ReadOnly;              // режим проверки (--shot) не трогает настоящие настройки
 
+    bool warned, skipSave;
+
+    internal void WriteTo(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var tmp = path + ".tmp";
+        System.IO.File.WriteAllText(tmp, JsonSerializer.Serialize(this));
+        System.IO.File.Move(tmp, path, true);
+    }
+
     public void Save()
     {
-        if (ReadOnly) return;
-        try
+        if (ReadOnly || skipSave) return;
+        try { WriteTo(File); warned = false; }
+        catch (Exception ex)
         {
-            Directory.CreateDirectory(Dir);
-            System.IO.File.WriteAllText(File, JsonSerializer.Serialize(this));
+            if (warned) return;
+            warned = true;
+            MessageBox.Show("Не удалось сохранить настройки. " + ex.Message,
+                "PokerDice", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
-        catch { }
     }
 }
